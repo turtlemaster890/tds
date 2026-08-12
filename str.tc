@@ -1,0 +1,9 @@
+extend str {
+    function toNum(this: str): num {
+        return num.parse(this);
+    }
+
+    function toTxt(this: str): txt {
+        return txt.setToStyledText(this);
+    }
+}

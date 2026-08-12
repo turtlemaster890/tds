@@ -1,7 +1,7 @@
-type playerCharacter: str;
+type PlayerCharacter: str;
 
-extend playerCharacter {
-    function constructor(pos: loc = loc(0.5, 50.5, 0.5)): playerCharacter {
+extend PlayerCharacter {
+    function constructor(pos: loc = loc(0.5, 50.5, 0.5)): PlayerCharacter {
         game.spawnMannequin("%default", pos, s"<#FFD549>%default");
         // lastEntity.setGravity(gravity="Enable");
         // lastEntity.setIsBaby(baby="Enable");
@@ -9,7 +9,7 @@ extend playerCharacter {
         return lastEntity.uuid;
     }
 
-    function tick(this: playerCharacter) {
+    function tick(this: PlayerCharacter) {
         select entitiesByUUID(this);
         line cooldown = selectedEntity.getTag("attackCooldown") as num;
         if (cooldown > 0) {
@@ -17,12 +17,12 @@ extend playerCharacter {
         }
     }
 
-    function remove(this: playerCharacter): void {
+    function remove(this: PlayerCharacter): void {
         select entitiesByUUID(this);
         entity.remove();
     }
 
-    function move(this: playerCharacter, movement: vec): void {
+    function move(this: PlayerCharacter, movement: vec): void {
         select entitiesByUUID(this);
     
         line newVel = vec(
@@ -38,7 +38,7 @@ extend playerCharacter {
         }
     }
 
-    function jump(this: playerCharacter): void {
+    function jump(this: PlayerCharacter): void {
         select entitiesByUUID(this);
 
         if (selectedEntity.isGrounded()) {
@@ -46,14 +46,14 @@ extend playerCharacter {
         }
     }
 
-    function pos(this: playerCharacter): loc {
+    function pos(this: PlayerCharacter): loc {
         select entitiesByUUID(this);
         return selectedEntity.location;
     }
 
     // Short-range swing. Hits anything within `range` blocks of the character.
     // Assumed built-ins: entitiesInRadius(pos, radius, exclude), entity.damage(amount)
-    function attackMelee(this: playerCharacter, range: num = 1.5, damage: num = 2): void {
+    function attackMelee(this: PlayerCharacter, range: num = 1.5, damage: num = 2): void {
         select entitiesByUUID(this);
         if (selectedEntity.getTag("attackCooldown") as num > 0) { return; }
         line origin = selectedEntity.eyeLocation.shiftInDirection(0.5, direction = "Forward");
@@ -69,10 +69,10 @@ extend playerCharacter {
     }
 }
 
-type camera: {uuid: str, traumaLevel: num, traumaDecaySpeed: num};
+type Camera: {uuid: str, traumaLevel: num, traumaDecaySpeed: num};
 
-extend camera {
-    function constructor(pos: loc = loc(0.5, 50.5, 0.5)): camera {
+extend Camera {
+    function constructor(pos: loc = loc(0.5, 50.5, 0.5)): Camera {
         game.spawnBlockDisplay(pos, item("air"));
         lastEntity.setDisplayTeleportDuration(2);
         // lastEntity.setInvisible(invisible = "Enable");
@@ -81,24 +81,24 @@ extend camera {
             "uuid": lastEntity.uuid,
             "traumaLevel": 0.0,
             "traumaDecaySpeed": 0.8
-        } as camera;
+        } as Camera;
     }
     
-    function tick(this: camera) {
+    function tick(this: Camera) {
         select entitiesByUUID(this["uuid"]);
         // entity.setFreezeTicks(game.timestamp % 2);
     }
 
-    function remove(this: camera): void {
+    function remove(this: Camera): void {
         select entitiesByUUID(this["uuid"]);
         entity.remove();
     }
 
-    function addShake(this: var[camera], intensity: num): void {
+    function addShake(this: var[Camera], intensity: num): void {
         this["traumaLevel"] = (num.clamp(this["traumaLevel"] + intensity, 0, 1));
     }
 
-    function updateShake(this: var[camera]): void {
+    function updateShake(this: var[Camera]): void {
         line trauma = this["traumaLevel"];
         if (trauma > 0) {
             select entitiesByUUID(this["uuid"]);
@@ -117,7 +117,7 @@ extend camera {
             line cosPitch = num.cos(currentLoc.pitch);
             line sinPitch = num.sin(currentLoc.pitch);
 
-            // Forward vector (where the camera is looking)
+            // Forward vector (where the Camera is looking)
             line forwardX = -sinYaw * cosPitch;
             line forwardY = -sinPitch;
             line forwardZ = cosYaw * cosPitch;
@@ -132,7 +132,7 @@ extend camera {
             line upY = forwardZ * rightX - forwardX * rightZ;
             line upZ = forwardX * rightY - forwardY * rightX;
 
-            // Apply local offsets along the camera's true Right and Up vectors
+            // Apply local offsets along the Camera's true Right and Up vectors
             line worldX = currentLoc.x + (rightX * rightOffset) + (upX * upOffset);
             line worldY = currentLoc.y + (rightY * rightOffset) + (upY * upOffset);
             line worldZ = currentLoc.z + (rightZ * rightOffset) + (upZ * upOffset);
@@ -150,13 +150,13 @@ extend camera {
         }
     }
 
-    function move(this: camera, pos: loc) {
+    function move(this: Camera, pos: loc) {
         select entitiesByUUID(this["uuid"]);
         entity.teleport(pos);
     }
 
-    // Smoothly glide the camera toward a target location using linear interpolation
-    function lerpTo(this: camera, targetPos: loc, alpha: num): void {
+    // Smoothly glide the Camera toward a target location using linear interpolation
+    function lerpTo(this: Camera, targetPos: loc, alpha: num): void {
         select entitiesByUUID(this["uuid"]);
         line currentPos = selectedEntity.location;
         line newPos = loc(
@@ -172,7 +172,7 @@ extend camera {
     }
 
     // Follow a player character smoothly with a positional offset
-    function followTarget(this: camera, target: playerCharacter, offset: vec, alpha: num): void {
+    function followTarget(this: Camera, target: PlayerCharacter, offset: vec, alpha: num): void {
         select entitiesByUUID(target);
         line targetPos = selectedEntity.location;
         
@@ -188,7 +188,7 @@ extend camera {
     }
 
     // Evaluate an arbitrary-degree Bézier curve from a list of control points using de Casteljau's algorithm
-    function sampleBezier(this: camera, points: list[loc], t: num): void {
+    function sampleBezier(this: Camera, points: list[loc], t: num): void {
         if (points.len() == 0) { return; }
 
         while (points.len() > 1) {

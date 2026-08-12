@@ -1,16 +1,27 @@
-declare global "%default player": playerCharacter;
-declare global "%default camera": camera;
+declare global "%default player": PlayerCharacter;
+declare global "%default camera": Camera;
+
+declare global commandRegistry: CommandRegistry;
+
+gameevent startup {
+    commandRegistry = CommandRegistry();
+    commandRegistry.register("testCameraShake", "shake", s"Test Camera Shake", s"Tests the camera shake. Input a number from 0-1.", s"<Shake Level (0-1)>", "Testing");
+}
+
+function testCameraShake(args: list[str]) {
+    global "%default camera".addShake(args[1].toNum());
+}
 
 playerevent join {
-    global "%default player" = playerCharacter();
-    global "%default camera" = camera();
+    global "%default player" = PlayerCharacter();
+    global "%default camera" = Camera();
     start playerLoop;
     default.setToSpectatorMode();
     default.spectateTarget(global "%default camera"["uuid"]);
 }
 
 playerevent command {
-    global "%default camera".addShake(0.5);
+    commandRegistry.emitCommand(event.commandArguments[1]);
 }
 
 playerevent leave {
@@ -25,7 +36,7 @@ playerevent leftClick {
 entityevent takeDamage {
     if (entity.hasTag("owner")) {
         line owner = entity.getTag("owner");
-        global "%var(owner) camera": camera;
+        global "%var(owner) camera": Camera;
         global "%var(owner) camera".addShake(0.7);
     }
 }

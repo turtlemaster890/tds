@@ -1,0 +1,89 @@
+type Command: {functionName: str, readableName: txt, description: txt, usage: txt, category: str};
+
+type CommandRegistry: {Command...};
+
+extend CommandRegistry {
+    function constructor(): CommandRegistry {
+        return {} as CommandRegistry;
+    }
+
+    function register(this: var[CommandRegistry], functionName: str, commandName: str, readableName: txt = s"", description: txt = s"", usage: txt = s"", category: str = "General") {
+        if (readableName == s"") { readableName = txt.setToStyledText(functionName); }
+        if (usage == s"") { usage = s"@" + commandName; }
+        this[commandName] = {functionName: functionName, readableName: readableName, description: description, usage: usage, category: category} as Command;
+    }
+
+    function emitCommand(this: CommandRegistry, commandName: str) {
+        if (commandName.matches("help")) {
+            this.help(str.setToString(event.commandArguments[2]));
+            return;
+        }
+        line command = this[commandName];
+        if (command) {
+            line functionName = command["functionName"];
+            call "%var(functionName)"(event.commandArguments.trim(2));
+        } else {
+            player.sendMessage(s"@" + commandName + s" <#adc299>not found. Use @help for a list of all commands.");
+        }
+    }
+
+    function help(this: CommandRegistry, filterCategory: str = "0") {
+        // Collect unique categories dynamically
+        line categories: list[str] = [];
+        for (line commandName, line command of this) {
+            line command: Command;
+            line cat = command["category"];
+            categories.append(cat);
+        }
+
+        // If no category argument was provided, display the category menu
+        if (filterCategory == "0") {
+            player.sendMessage(s"\n<#e6ffe6>--- Command Categories ---");
+            player.sendMessage(s"<#858585>Run @help <category | number> or click to view commands.");
+            
+            line index: num = 1;
+            for (line catName of categories) {
+                line clickTag = txt.parseExpression("<click:run_command:@help %var(index)>", allowed = "Full");
+                player.sendMessage(clickTag + s"<#a3c2c2>[" + index.toStr().toTxt() + s"] <white>" + clickTag + catName.toTxt());
+                index++;
+            }
+            player.sendMessage();
+            return;
+        }
+
+        // Resolve category if a number index was provided
+        line targetCategory = filterCategory;
+        line numericCheck: num = filterCategory.toNum();
+        if (numericCheck > 0) {
+            line currentIndex: num = 1;
+            for (line catName of categories) {
+                if (currentIndex == numericCheck) {
+                    targetCategory = catName;
+                    break;
+                }
+                currentIndex++;
+            }
+        }
+
+        // Display commands for the selected category
+        player.sendMessage(s"\n<#e6ffe6>--- Commands: " + targetCategory + s" ---");
+        line foundAny: num = 0;
+        
+        for (line commandName, line command of this) {
+            line command: Command;
+            if (command["category"].setCase(case = "lowercase") == targetCategory.setCase(case = "lowercase")) {
+                foundAny = 1;
+                line desc: txt;
+                if (command["description"] != s"") { desc = command["description"]; } else { desc = s"No description available."; }
+                
+                line clickTag = txt.parseExpression("<click:suggest_command:@%var(commandName)>", allowed = "Full");
+                player.sendMessage(clickTag + s"<#a3c2c2>@" + commandName + s" <#CCA85B>" + command["usage"] + s"<#ffffff> - " + command["readableName"] + s"\n<#858585>" + desc);
+            }
+        }
+
+        if (!foundAny) {
+            player.sendMessage(s"<#adc299>Category '" + targetCategory + s"' not found or empty.");
+        }
+        player.sendMessage();
+    }
+}

@@ -1,0 +1,5 @@
+extend num {
+    function toStr(this: num): str {
+        return str.setToString(this);
+    }
+}
