@@ -1,0 +1,17 @@
+extend vec {
+    function max(this: vec, v2: vec): vec {
+        return vec(num.max(this.x, v2.x), num.max(this.y, v2.y), num.max(this.z, v2.z));
+    }
+
+    function min(this: vec, v2: vec): vec {
+        return vec(num.min(this.x, v2.x), num.min(this.y, v2.y), num.min(this.z, v2.z));
+    }
+
+    function abs(this: vec): vec {
+        return vec(num.abs(this.x), num.abs(this.y), num.abs(this.z));
+    }
+
+    function multiplyList(this: vec, l: list[num]): vec {
+        return vec(this.x * l[1], this.y * l[2], this.z * l[3]);
+    }
+}

@@ -1,0 +1,232 @@
+type playerCharacter: str;
+
+extend playerCharacter {
+    function constructor(pos: loc = loc(0.5, 50.5, 0.5)): playerCharacter {
+        game.spawnMannequin("%default", pos, s"<#FFD549>%default");
+        // lastEntity.setGravity(gravity="Enable");
+        // lastEntity.setIsBaby(baby="Enable");
+        lastEntity.setTag("owner", "%default");
+        return lastEntity.uuid;
+    }
+
+    function tick(this: playerCharacter) {
+        select entitiesByUUID(this);
+        line cooldown = selectedEntity.getTag("attackCooldown") as num;
+        if (cooldown > 0) {
+            selectedEntity.setTag("attackCooldown", cooldown - 1);
+        }
+    }
+
+    function remove(this: playerCharacter): void {
+        select entitiesByUUID(this);
+        entity.remove();
+    }
+
+    function move(this: playerCharacter, movement: vec): void {
+        select entitiesByUUID(this);
+    
+        line newVel = vec(
+            applyAxisMovement(selectedEntity.velocity.x, movement.x),
+            applyAxisMovement(selectedEntity.velocity.y, movement.y, 1),
+            applyAxisMovement(selectedEntity.velocity.z, movement.z)
+        );
+
+        entity.setVelocity(newVel);
+        newVel.y = movement.y;
+        if(newVel != vec(0, 0, 0)) {
+            entity.faceLocation(selectedEntity.eyeLocation + newVel);
+        }
+    }
+
+    function jump(this: playerCharacter): void {
+        select entitiesByUUID(this);
+
+        if (selectedEntity.isGrounded()) {
+            this.move(vec(0, 0.5, 0));
+        }
+    }
+
+    function pos(this: playerCharacter): loc {
+        select entitiesByUUID(this);
+        return selectedEntity.location;
+    }
+
+    // Short-range swing. Hits anything within `range` blocks of the character.
+    // Assumed built-ins: entitiesInRadius(pos, radius, exclude), entity.damage(amount)
+    function attackMelee(this: playerCharacter, range: num = 1.5, damage: num = 2): void {
+        select entitiesByUUID(this);
+        if (selectedEntity.getTag("attackCooldown") as num > 0) { return; }
+        line origin = selectedEntity.eyeLocation.shiftInDirection(0.5, direction = "Forward");
+        line end = origin.shiftInDirection(range, direction = "Forward");
+
+        entity.setTag("attackCooldown", 10);
+
+        select inverse;
+        // filter byCondition(entity.hasTag("owner"));
+        filter byRaycast(origin, range, 0.5, 100);
+        selectedEntity.damage(damage);
+        allPlayers.displayParticleLine(par("Sweep Attack", amount = 5), origin, end);
+    }
+}
+
+type camera: {uuid: str, traumaLevel: num, traumaDecaySpeed: num};
+
+extend camera {
+    function constructor(pos: loc = loc(0.5, 50.5, 0.5)): camera {
+        game.spawnBlockDisplay(pos, item("air"));
+        lastEntity.setDisplayTeleportDuration(2);
+        // lastEntity.setInvisible(invisible = "Enable");
+        
+        return {
+            "uuid": lastEntity.uuid,
+            "traumaLevel": 0.0,
+            "traumaDecaySpeed": 0.8
+        } as camera;
+    }
+    
+    function tick(this: camera) {
+        select entitiesByUUID(this["uuid"]);
+        // entity.setFreezeTicks(game.timestamp % 2);
+    }
+
+    function remove(this: camera): void {
+        select entitiesByUUID(this["uuid"]);
+        entity.remove();
+    }
+
+    function addShake(this: var[camera], intensity: num): void {
+        this["traumaLevel"] = (num.clamp(this["traumaLevel"] + intensity, 0, 1));
+    }
+
+    function updateShake(this: var[camera]): void {
+        line trauma = this["traumaLevel"];
+        if (trauma > 0) {
+            select entitiesByUUID(this["uuid"]);
+            
+            line shakeProb = trauma ** 2;
+            
+            // Local screen-plane offsets (Right/X and Up/Y)
+            line rightOffset = (num.random(0, 1, rounding = "Decimal number") - 0.5) * shakeProb * 2;
+            line upOffset    = (num.random(0, 1, rounding = "Decimal number") - 0.5) * shakeProb * 2;
+
+            line currentLoc = selectedEntity.location;
+
+            // Calculate trigonometric components
+            line cosYaw = num.cos(currentLoc.yaw);
+            line sinYaw = num.sin(currentLoc.yaw);
+            line cosPitch = num.cos(currentLoc.pitch);
+            line sinPitch = num.sin(currentLoc.pitch);
+
+            // Forward vector (where the camera is looking)
+            line forwardX = -sinYaw * cosPitch;
+            line forwardY = -sinPitch;
+            line forwardZ = cosYaw * cosPitch;
+
+            // Right vector (perpendicular to forward, strictly horizontal in world space)
+            line rightX = cosYaw;
+            line rightY = 0;
+            line rightZ = sinYaw;
+
+            // Up vector (perpendicular to both forward and right, tracking pitch tilt)
+            line upX = forwardY * rightZ - forwardZ * rightY;
+            line upY = forwardZ * rightX - forwardX * rightZ;
+            line upZ = forwardX * rightY - forwardY * rightX;
+
+            // Apply local offsets along the camera's true Right and Up vectors
+            line worldX = currentLoc.x + (rightX * rightOffset) + (upX * upOffset);
+            line worldY = currentLoc.y + (rightY * rightOffset) + (upY * upOffset);
+            line worldZ = currentLoc.z + (rightZ * rightOffset) + (upZ * upOffset);
+
+            selectedEntity.teleport(loc(
+                worldX,
+                worldY,
+                worldZ,
+                currentLoc.pitch,
+                currentLoc.yaw
+            ));
+
+            line decay = this["traumaDecaySpeed"];
+            this["traumaLevel"] = num.max(0, trauma - (decay * 0.05));
+        }
+    }
+
+    function move(this: camera, pos: loc) {
+        select entitiesByUUID(this["uuid"]);
+        entity.teleport(pos);
+    }
+
+    // Smoothly glide the camera toward a target location using linear interpolation
+    function lerpTo(this: camera, targetPos: loc, alpha: num): void {
+        select entitiesByUUID(this["uuid"]);
+        line currentPos = selectedEntity.location;
+        line newPos = loc(
+            currentPos.x + (targetPos.x - currentPos.x) * alpha,
+            currentPos.y + (targetPos.y - currentPos.y) * alpha,
+            currentPos.z + (targetPos.z - currentPos.z) * alpha,
+            currentPos.pitch + (targetPos.pitch - currentPos.pitch) * alpha,
+            currentPos.yaw + (targetPos.yaw - currentPos.yaw) * alpha
+        );
+        entity.teleport(newPos);
+        entity.setRotation(newPos.pitch, newPos.yaw);
+        // print(newPos.pitch);
+    }
+
+    // Follow a player character smoothly with a positional offset
+    function followTarget(this: camera, target: playerCharacter, offset: vec, alpha: num): void {
+        select entitiesByUUID(target);
+        line targetPos = selectedEntity.location;
+        
+        line desiredPos = loc(
+            targetPos.x + offset.x,
+            targetPos.y + offset.y,
+            targetPos.z + offset.z
+        );
+
+        desiredPos = desiredPos.faceLocation(selectedEntity.eyeLocation);
+        
+        this.lerpTo(desiredPos, alpha);
+    }
+
+    // Evaluate an arbitrary-degree Bézier curve from a list of control points using de Casteljau's algorithm
+    function sampleBezier(this: camera, points: list[loc], t: num): void {
+        if (points.len() == 0) { return; }
+
+        while (points.len() > 1) {
+            line nextPoints: list[loc] = [];
+            line i = 1;
+            while (i < points.len()) {
+                line p1 = points[i];
+                line p2 = points[i+1];
+
+                line interpolated = loc(
+                    p1.x + (p2.x - p1.x) * t,
+                    p1.y + (p2.y - p1.y) * t,
+                    p1.z + (p2.z - p1.z) * t
+                );
+                
+                nextPoints.append(interpolated);
+                i = i + 1;
+            }
+            points = nextPoints;
+        }
+
+        // The final remaining point is the evaluated position on the curve
+        this.move(points[1]);
+    }
+}
+
+function applyAxisMovement(current: num, moveVal: num, maxSpeed: num = 0.2): num {
+    if (moveVal == 0) {return current;}
+
+    line target = current + moveVal;
+
+    if (moveVal > 0) {
+        // Cannot exceed moveVal if current was already greater than or equal to it
+        if (current >= maxSpeed) {return current;}
+        return num.min(target, maxSpeed);
+    } else {
+        // Cannot go below moveVal if current was already lower (more negative) than or equal to it
+        if (current <= -maxSpeed) {return current;}
+        return num.max(target, -maxSpeed);
+    }
+}

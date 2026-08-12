@@ -1,0 +1,46 @@
+declare global "%default player": playerCharacter;
+declare global "%default camera": camera;
+
+playerevent join {
+    global "%default player" = playerCharacter();
+    global "%default camera" = camera();
+    start playerLoop;
+    default.setToSpectatorMode();
+    default.spectateTarget(global "%default camera"["uuid"]);
+}
+
+playerevent command {
+    global "%default camera".addShake(0.5);
+}
+
+playerevent leave {
+    global "%default player".remove();
+    global "%default camera".remove();
+}
+
+playerevent leftClick {
+    global "%default player".attackMelee();
+}
+
+entityevent takeDamage {
+    if (entity.hasTag("owner")) {
+        line owner = entity.getTag("owner");
+        global "%var(owner) camera": camera;
+        global "%var(owner) camera".addShake(0.7);
+    }
+}
+
+process playerLoop {
+    repeat {
+        global "%default player".tick();
+        line movement = vec((default.pressedMovementKeys.contains("forward") - default.pressedMovementKeys.contains("backward")) * 0.1, 0, (default.pressedMovementKeys.contains("right") - default.pressedMovementKeys.contains("left")) * 0.1);
+        global "%default player".move(movement);
+        if (default.pressedMovementKeys.contains("jump")) {global "%default player".jump();}
+        // line cameraPos = global "%default player".pos() + vec(-3, 5, 0);
+        // cameraPos.pitch = 40;
+        // cameraPos.yaw = -90;
+        global "%default camera".followTarget(global "%default player", vec(-3, 5, 0), 0.2);
+        global "%default camera".updateShake();
+        wait;
+    }
+}
