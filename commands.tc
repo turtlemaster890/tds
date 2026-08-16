@@ -9,7 +9,7 @@ extend CommandRegistry {
 
     function register(this: var[CommandRegistry], functionName: str, commandName: str, readableName: txt = s"", description: txt = s"", usage: txt = s"", category: str = "General") {
         if (readableName == s"") { readableName = txt.setToStyledText(functionName); }
-        if (usage == s"") { usage = s"@" + commandName; }
+        if (usage == s"") { usage = s""; }
         this[commandName] = {functionName: functionName, readableName: readableName, description: description, usage: usage, category: category} as Command;
     }
 
@@ -29,11 +29,11 @@ extend CommandRegistry {
 
     function help(this: CommandRegistry, filterCategory: str = "0") {
         // Collect unique categories dynamically
-        line categories: list[str] = [];
+        line categories: dict[num] = {};
         for (line commandName, line command of this) {
             line command: Command;
             line cat = command["category"];
-            categories.append(cat);
+            categories[cat]++;
         }
 
         // If no category argument was provided, display the category menu
@@ -42,9 +42,9 @@ extend CommandRegistry {
             player.sendMessage(s"<#858585>Run @help <category | number> or click to view commands.");
             
             line index: num = 1;
-            for (line catName of categories) {
+            for (line catName, line numCommands of categories) {
                 line clickTag = txt.parseExpression("<click:run_command:@help %var(index)>", allowed = "Full");
-                player.sendMessage(clickTag + s"<#a3c2c2>[" + index.toStr().toTxt() + s"] <white>" + clickTag + catName.toTxt());
+                player.sendMessage(clickTag + s"<#a3c2c2>[" + index.toStr().toTxt() + s"] <white>" + clickTag + catName.toTxt() + s" <#888888>(%var(numCommands))");
                 index++;
             }
             player.sendMessage();
@@ -56,7 +56,7 @@ extend CommandRegistry {
         line numericCheck: num = filterCategory.toNum();
         if (numericCheck > 0) {
             line currentIndex: num = 1;
-            for (line catName of categories) {
+            for (line catName, line numCommands of categories) {
                 if (currentIndex == numericCheck) {
                     targetCategory = catName;
                     break;

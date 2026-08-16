@@ -6,18 +6,25 @@ declare global commandRegistry: CommandRegistry;
 gameevent startup {
     commandRegistry = CommandRegistry();
     commandRegistry.register("testCameraShake", "shake", s"Test Camera Shake", s"Tests the camera shake. Input a number from 0-1.", s"<Shake Level (0-1)>", "Testing");
+    commandRegistry.register("testKill", "kill", s"Test Kill", s"Kills your player", s"", "Testing");
+    // commandRegistry.register()
 }
 
 function testCameraShake(args: list[str]) {
     global "%default camera".addShake(args[1].toNum());
 }
 
+function testKill() {
+    global "%default player".select();
+    entity.damage(1000000000);
+}
+
 playerevent join {
-    global "%default player" = PlayerCharacter();
-    global "%default camera" = Camera();
+    global "%default player" = PlayerCharacter("%default");
+    global "%default camera" = Camera("%default");
     start playerLoop;
-    default.setToSpectatorMode();
-    default.spectateTarget(global "%default camera"["uuid"]);
+
+    Enemy(loc(2.5, 50.5, 2.5));
 }
 
 playerevent command {
@@ -33,11 +40,38 @@ playerevent leftClick {
     global "%default player".attackMelee();
 }
 
+playerevent sneak {
+    global "%default player".attackMelee();
+}
+
 entityevent takeDamage {
     if (entity.hasTag("owner")) {
         line owner = entity.getTag("owner");
         global "%var(owner) camera": Camera;
         global "%var(owner) camera".addShake(0.7);
+    }
+    if (entity.hasTag("isEnemy")) {
+        wait(0);
+        line displayUUID = entity.getTag("displayUuid") as str;
+        select entitiesByUUID(displayUUID);
+        entity.setTextDisplayText(healthLabel(defaultEntity.health, defaultEntity.maxHealth));
+    }
+}
+
+entityevent death {
+    if (entity.hasTag("owner")) {
+        line owner = entity.getTag("owner") as str;
+        global "%var(owner) camera": Camera;
+        global "%var(owner) camera".addShake(1);
+        wait(20);
+        // global "%var(owner) camera".remove();
+        global "%var(owner) player" = PlayerCharacter(owner);
+        // global "%var(owner) camera" = Camera(owner);
+    }
+    if (entity.hasTag("isEnemy")) {
+        line displayUUID = entity.getTag("displayUuid") as str;
+        select entitiesByUUID(displayUUID);
+        entity.remove();
     }
 }
 

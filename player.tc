@@ -1,12 +1,16 @@
 type PlayerCharacter: str;
 
 extend PlayerCharacter {
-    function constructor(pos: loc = loc(0.5, 50.5, 0.5)): PlayerCharacter {
-        game.spawnMannequin("%default", pos, s"<#FFD549>%default");
+    function constructor(plr: str, pos: loc = loc(0.5, 50.5, 0.5)): PlayerCharacter {
+        game.spawnMannequin(plr, pos, s"<#FFD549>%default");
         // lastEntity.setGravity(gravity="Enable");
         // lastEntity.setIsBaby(baby="Enable");
-        lastEntity.setTag("owner", "%default");
+        lastEntity.setTag("owner", plr);
         return lastEntity.uuid;
+    }
+
+    function select(this: PlayerCharacter) {
+        select entitiesByUUID(this);
     }
 
     function tick(this: PlayerCharacter) {
@@ -14,6 +18,9 @@ extend PlayerCharacter {
         line cooldown = selectedEntity.getTag("attackCooldown") as num;
         if (cooldown > 0) {
             selectedEntity.setTag("attackCooldown", cooldown - 1);
+        }
+        if (selectedEntity.isStandingOnBlock(item("emerald_block"))) {
+            selectedEntity.setVelocity(vec(50, 50, 50), addToCurrentVel = "True");
         }
     }
 
@@ -24,6 +31,17 @@ extend PlayerCharacter {
 
     function move(this: PlayerCharacter, movement: vec): void {
         select entitiesByUUID(this);
+
+        line currentXZLen: num = num.root((movement.x * movement.x) + (movement.z * movement.z));
+
+        if (currentXZLen == 0) {
+            movement = vec(0, movement.y, 0);
+        } else {
+            line scale: num = 0.2 / currentXZLen;
+            movement = vec(movement.x * scale, movement.y, movement.z * scale);
+        }
+
+        // print(movement.len());
     
         line newVel = vec(
             applyAxisMovement(selectedEntity.velocity.x, movement.x),
@@ -72,10 +90,13 @@ extend PlayerCharacter {
 type Camera: {uuid: str, traumaLevel: num, traumaDecaySpeed: num};
 
 extend Camera {
-    function constructor(pos: loc = loc(0.5, 50.5, 0.5)): Camera {
+    function constructor(plr: str, pos: loc = loc(0.5, 50.5, 0.5)): Camera {
         game.spawnBlockDisplay(pos, item("air"));
         lastEntity.setDisplayTeleportDuration(2);
         // lastEntity.setInvisible(invisible = "Enable");
+        select playersByName(plr);
+        selected.setToSpectatorMode();
+        selected.spectateTarget(lastEntity.uuid);
         
         return {
             "uuid": lastEntity.uuid,

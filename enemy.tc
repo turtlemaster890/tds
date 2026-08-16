@@ -1,0 +1,34 @@
+type Enemy: str;
+
+extend Enemy {
+    function constructor(pos: loc, mobType: item = item("zombie_spawn_egg"), maxHealth: num = 20): Enemy {
+        game.spawnMob(mobType, pos);
+        select lastEntity;
+        selectedEntity.setArmorItems(item("stone_button"));
+        selectedEntity.setTag("isEnemy", "true");
+        selectedEntity.setMaximumHealth(maxHealth, healToMax = "True");
+        line mobUuid = lastEntity.uuid;
+
+        game.spawnTextDisplay(pos, healthLabel(maxHealth, maxHealth));
+        lastEntity.setDisplayBillboard("type"="Center");
+        lastEntity.setDisplayTranslation(vec(0, 0.25, 0));
+        line displayUuid = lastEntity.uuid;
+
+        // Mount the display on the mob so it moves with it automatically -
+        // no per-tick teleport needed. Verify the ride/mount call name against
+        // your API; this is a guess based on DiamondFire's "Ride Entity" action.
+        lastEntity.ride(mobUuid);
+
+        selectedEntity.setTag("displayUuid", displayUuid);
+
+        return mobUuid;
+    }
+}
+
+function healthLabel(current: num, max: num): txt {
+    line pct = current / max;
+    line color = s"<#55FF55>";
+    if (pct <= 0.3) { color = s"<#FF5555>"; }
+    else if (pct <= 0.6) { color = s"<#FFFF55>"; }
+    return color + current.toStr().toTxt() + s" / " + max.toStr().toTxt();
+}
